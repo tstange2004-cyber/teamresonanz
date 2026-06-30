@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Teamresonanz-Simulation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Source+Sans+3:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["\\(", "\\)"],
+            ["$", "$"],
+          ],
+        },
+      };
+    </script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"
+      defer
+    ></script>
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <p class="eyebrow">Dynamische Teamanalyse</p>
+        <h1>Teamresonanz-Simulation</h1>
+        <p class="subtitle">
+          Physikalisch inspiriertes Modell motivationaler Ergebniswirkung in Teams
+        </p>
+      </header>
+
+      <main class="layout">
+        <section class="card intro">
+          <h2>Modellbeschreibung</h2>
+          <p>
+            \(x_i(t)\) beschreibt die motivationale Ergebniswirkung einer Person im
+            Zeitverlauf. Positive Werte stehen für Aktivierung und konstruktive Wirkung,
+            negative Werte stehen für Demotivation, Blockade oder Gegenresonanz.
+          </p>
+          <p>
+            \(K_{ij}\) beschreibt, wie Person \(i\) auf Impulse von Person
+            \(j\) reagiert. Die Matrix ist gerichtet, asymmetrisch möglich und
+            erlaubt positive wie negative Kopplungen.
+          </p>
+          <div class="event-list" id="eventList"></div>
+        </section>
+
+        <section class="card controls">
+          <div>
+            <h2>Zeit-Schieberegler</h2>
+            <p class="muted">
+              Die Visualisierung reagiert auf den gewählten Zeitpunkt und aktualisiert Gruppen
+              sowie Kennzahlen aus der aktuellen Impuls-Simulation.
+            </p>
+          </div>
+          <label class="slider-wrap" for="timeSlider">
+            <span>Zeitpunkt</span>
+            <input id="timeSlider" type="range" min="0" max="0" step="1" value="0" />
+          </label>
+          <div class="time-readout">
+            <span>Aktuelle Zeit</span>
+            <strong id="timeValue">0.00</strong>
+          </div>
+          <div class="button-row">
+            <button id="playPauseBtn" type="button">Animation starten</button>
+            <button id="resetTimeBtn" type="button">Zeit zurücksetzen</button>
+          </div>
+        </section>
+
+        <section class="card wide impulse-editor">
+          <div class="section-head">
+            <h2>Impuls setzen</h2>
+            <p class="muted">
+              Neue Impulse werden direkt im Browser simuliert. Positive Impulse können
+              aktivieren, negative Impulse Gegenresonanz oder Blockade auslösen.
+            </p>
+          </div>
+          <div class="editor-grid">
+            <label class="field">
+              <span>Sender-Person</span>
+              <select id="impulseSender"></select>
+            </label>
+            <label class="field">
+              <span>Impulsform</span>
+              <select id="impulseType">
+                <option value="gaussian">gaussian</option>
+                <option value="rectangular">rectangular</option>
+              </select>
+            </label>
+            <label class="field wide-field">
+              <span>Label / Beschreibung</span>
+              <input id="impulseLabel" type="text" placeholder="z. B. positive Intervention" />
+            </label>
+            <label class="field">
+              <span>Impulsstärke \(A\): <strong id="amplitudeValue">1.00</strong></span>
+              <input id="impulseAmplitude" type="range" min="-2" max="2" step="0.05" value="1" />
+            </label>
+            <label class="field">
+              <span>Impulszeitpunkt \(t_0\): <strong id="impulseTimeValue">10.0</strong></span>
+              <input id="impulseTime" type="range" min="0" max="60" step="0.5" value="10" />
+            </label>
+            <label class="field">
+              <span>Impulsbreite \(\sigma\): <strong id="impulseWidthValue">2.0</strong></span>
+              <input id="impulseWidth" type="range" min="0.5" max="10" step="0.1" value="2" />
+            </label>
+          </div>
+          <div class="button-row">
+            <button id="addImpulseBtn" type="button">Impuls hinzufügen</button>
+            <button id="runSimulationBtn" type="button">Simulation starten</button>
+            <button id="resetImpulsesBtn" type="button">Impulse zurücksetzen</button>
+            <button id="loadExampleImpulsesBtn" type="button">Beispielimpulse laden</button>
+          </div>
+          <div class="table-wrap">
+            <table class="impulse-table">
+              <thead>
+                <tr>
+                  <th>Sender</th>
+                  <th>Typ</th>
+                  <th>\(A\)</th>
+                  <th>\(t_0\)</th>
+                  <th>\(\sigma\)</th>
+                  <th>Label</th>
+                  <th>Aktion</th>
+                </tr>
+              </thead>
+              <tbody id="impulseTableBody"></tbody>
+            </table>
+          </div>
+          <p id="simulationStatus" class="status"></p>
+        </section>
+
+        <section class="card wide">
+          <div class="section-head">
+            <h2>Interaktiver Zeitverlauf</h2>
+            <p class="muted">
+              Alle Personen können in der Legende ein- und ausgeblendet werden.
+            </p>
+          </div>
+          <div id="timeseriesChart" class="plot"></div>
+          <div id="topImpulseCandidates" class="candidate-panel"></div>
+        </section>
+
+        <section class="card wide">
+          <div class="section-head">
+            <h2>Impuls-Zeitlinie</h2>
+            <p class="muted">
+              Zeigt, wann welche Person positive oder negative Impulse in das System einspeist.
+            </p>
+          </div>
+          <div id="impulseTimelineChart" class="plot small"></div>
+        </section>
+
+        <section class="card group-card">
+          <div class="section-head">
+            <h2>Gruppenoptimierung</h2>
+            <p class="muted">
+              Wähle die Anzahl Gruppen und den Optimierungsmodus. Die Zuordnung berücksichtigt
+              Ergebniswirkung, Binnenresonanz, Gegenresonanz und pädagogische Balance.
+            </p>
+          </div>
+          <div class="group-controls">
+            <label class="field" for="groupCount">
+              <span>Anzahl Gruppen</span>
+              <input id="groupCount" type="number" min="1" step="1" value="3" />
+            </label>
+            <label class="field" for="optimizationMode">
+              <span>Optimierungsmodus</span>
+              <select id="optimizationMode">
+                <option value="blended">Gemittelte Balance</option>
+                <option value="productivity">Produktivität</option>
+                <option value="pedagogical">Pädagogische Balance</option>
+                <option value="resonance">Binnenresonanz</option>
+                <option value="dynamicGroupSimulation">Dynamische Gruppenoptimierung</option>
+              </select>
+            </label>
+            <button id="optimizeGroupsBtn" type="button">Gruppen neu berechnen</button>
+          </div>
+          <div id="optimizationWeights" class="weights-panel"></div>
+          <p id="normalizationStatus" class="status"></p>
+          <p id="groupOptimizationStatus" class="status"></p>
+          <div id="groupOptimizationLoader" class="group-loader" hidden>
+            <div class="group-loader-head">
+              <strong id="groupOptimizationLoaderLabel">Berechne Gruppenzuordnung...</strong>
+              <span id="groupOptimizationLoaderPercent">0%</span>
+            </div>
+            <div class="group-loader-bar" aria-hidden="true">
+              <div class="group-loader-fill"></div>
+            </div>
+          </div>
+          <details class="explanation-panel">
+            <summary>Wie werden die Gruppen optimiert?</summary>
+            <div class="explanation-copy">
+              <p>
+                Die statischen Optimierungsmodi arbeiten mit den Gewichtungssymbolen
+                \( \alpha \) bis \( \eta \).
+              </p>
+              <p>
+                \( \alpha \): Ergebniswirkung, \( \beta \): positive Binnenresonanz,
+                \( \gamma \): Gegenresonanz, \( \delta \): Schutz vor negativer Einzelwirkung,
+                \( \epsilon \): Gleichmäßigkeit innerhalb der Gruppe, \( \eta \): Ausgleich
+                der Gruppengrößen.
+              </p>
+              <p>
+                „Gemittelte Balance“ sucht einen Mittelweg zwischen Produktivität,
+                sozialer Verträglichkeit und ausgewogenen Gruppen.
+              </p>
+              <p>
+                Dieser Modus ist sinnvoll, wenn vor allem eine robuste, alltagstaugliche
+                Gruppeneinteilung gesucht wird und die Bewertung stärker aus den allgemeinen
+                Kennzahlen des Teams kommen soll als aus einer konkreten Verlaufs-Simulation.
+              </p>
+              <p>
+                „Produktivität“ priorisiert starke Ergebniswirkung. „Pädagogische Balance“
+                gewichtet Schutz einzelner Personen und Gleichmäßigkeit stärker.
+              </p>
+              <p>
+                „Binnenresonanz“ bevorzugt Gruppen mit vielen positiven Wechselwirkungen und
+                möglichst wenig Gegenresonanz.
+              </p>
+              <p>
+                „Dynamische Gruppenoptimierung“ bewertet Gruppen nicht nur statisch, sondern
+                simuliert ihren Verlauf mit internem Impulsgeber und eigener Gruppendynamik.
+              </p>
+              <p>
+                Dieser Modus ist sinnvoll, wenn die Frage lautet: Welche Gruppe entwickelt
+                unter einer gezielten Intervention den besten Prozess? Er ist also passender,
+                wenn Anstoß, Aktivierung, Resonanzverlauf und die Wahl eines internen
+                Impulsgebers wichtig sind.
+              </p>
+              <p>
+                Kurz gesagt: „Gemittelte Balance“ ist besser für stabile, breit ausgewogene
+                Gruppenvorschläge. „Dynamische Gruppenoptimierung“ ist besser, wenn der
+                spätere Gruppenprozess selbst im Mittelpunkt steht.
+              </p>
+            </div>
+          </details>
+          <div id="groupChart" class="plot group-plot"></div>
+          <div id="groupSummary" class="group-summary"></div>
+        </section>
+
+        <aside class="card profile-card">
+          <div class="section-head">
+            <h2>Personenprofil</h2>
+            <p class="muted">
+              Wähle eine Person und sieh die Rohdaten aus der Datenerhebung.
+            </p>
+          </div>
+          <label class="field" for="profilePersonSelect">
+            <span>Person auswählen</span>
+            <select id="profilePersonSelect"></select>
+          </label>
+          <div id="profilePanel" class="profile-panel"></div>
+        </aside>
+
+        <section class="card wide">
+          <div class="section-head">
+            <h2>Kopplungs-Heatmap</h2>
+            <p class="muted">
+              Kopplungsmatrix \(K\): Wirkung von Sender \(j\) auf Empfänger \(i\)
+            </p>
+          </div>
+          <div id="heatmapChart" class="plot"></div>
+        </section>
+
+        <section class="card wide">
+          <div class="section-head">
+            <h2>Kennzahlen</h2>
+            <p class="muted">Absolute und Netto-Wirkungen für alle Personen.</p>
+          </div>
+          <details class="explanation-panel">
+            <summary>Wie sind die Kennzahlen zu verstehen?</summary>
+            <div class="explanation-copy">
+              <p>
+                Die Kennzahlen zeigen, wie stark eine Person im Team wirkt und wie stark sie
+                selbst von anderen beeinflusst wird.
+              </p>
+              <p>
+                Die eingehende absolute Empfänglichkeit zeigt, wie stark eine Person insgesamt
+                auf das Team reagiert. Hohe Werte bedeuten: Diese Person nimmt Einflüsse stark
+                auf. Niedrige Werte bedeuten: Sie bleibt vergleichsweise unabhängig.
+              </p>
+              <p>
+                Die ausgehende absolute Wirkung zeigt, wie stark eine Person insgesamt auf
+                andere einwirken kann. Hohe Werte deuten auf viel Einfluss im Team hin,
+                unabhängig davon, ob dieser eher positiv oder eher belastend ist.
+              </p>
+              <p>
+                Die eingehende Netto-Empfänglichkeit zeigt, ob die Einflüsse aus dem Team bei
+                einer Person insgesamt eher unterstützend oder eher belastend ankommen.
+                Positive Werte sprechen eher für Rückenwind, negative Werte eher für Spannung,
+                Druck oder Gegenresonanz.
+              </p>
+              <p>
+                Die ausgehende Netto-Wirkung zeigt, ob eine Person andere im Mittel eher
+                aktiviert und unterstützt oder eher bremst und belastet. Positive Werte
+                sprechen für konstruktive Ausstrahlung, negative Werte eher für blockierende
+                oder dämpfende Wirkung.
+              </p>
+              <p>
+                Zusammen gelesen helfen die Kennzahlen dabei zu erkennen, wer stark prägt, wer
+                stark reagiert, wer eher Stabilisierung ins Team bringt und bei wem eher
+                Spannungen oder Gegenresonanz entstehen können.
+              </p>
+            </div>
+          </details>
+          <div class="metrics-grid">
+            <div id="outgoingAbsChart" class="plot small"></div>
+            <div id="incomingAbsChart" class="plot small"></div>
+            <div id="outgoingNetChart" class="plot small"></div>
+            <div id="incomingNetChart" class="plot small"></div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+    <div id="tooltip" class="tooltip" hidden></div>
+  </body>
+</html>
